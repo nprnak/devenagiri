@@ -1,48 +1,403 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>Python Flask Upload and display image</title>
-
-<link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Character Prediction - AI Image Analyzer</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .main-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding: 20px 0;
+        }
+        
+        .upload-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            margin: auto;
+            max-width: 600px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .title {
+            color: #333;
+            font-weight: 700;
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 40px;
+            font-size: 1.1rem;
+        }
+        
+        .upload-section {
+            margin-bottom: 30px;
+        }
+        
+        .file-upload-wrapper {
+            position: relative;
+            margin-bottom: 30px;
+        }
+        
+        .file-upload-input {
+            display: none;
+        }
+        
+        .file-upload-label {
+            display: block;
+            padding: 40px 20px;
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+        
+        .file-upload-label:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+            transform: translateY(-2px);
+        }
+        
+        .file-upload-label.dragover {
+            border-color: #667eea;
+            background: #e8f2ff;
+        }
+        
+        .upload-icon {
+            font-size: 3rem;
+            color: #ddd;
+            margin-bottom: 15px;
+            transition: color 0.3s ease;
+        }
+        
+        .file-upload-label:hover .upload-icon {
+            color: #667eea;
+        }
+        
+        .upload-text {
+            color: #666;
+            font-size: 1.1rem;
+            margin: 0;
+        }
+        
+        .file-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: #e8f5e8;
+            border-radius: 10px;
+            border-left: 4px solid #28a745;
+            display: none;
+        }
+        
+        .btn-predict {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            color: white;
+            font-weight: 600;
+            font-size: 1.1rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.6);
+            background: linear-gradient(45deg, #764ba2, #667eea);
+        }
+        
+        .btn-predict:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .image-preview {
+            text-align: center;
+            margin: 30px 0;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease;
+        }
+        
+        .preview-image:hover {
+            transform: scale(1.02);
+        }
+        
+        .prediction-section {
+            margin-top: 30px;
+            padding: 25px;
+            background: linear-gradient(45deg, #f8f9ff, #fff);
+            border-radius: 15px;
+            border: 1px solid #e0e6ff;
+        }
+        
+        .prediction-label {
+            color: #666;
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+        
+        .prediction-result {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #333;
+            margin: 0;
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .alert-custom {
+            border: none;
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+        }
+        
+        .alert-success-custom {
+            background: linear-gradient(45deg, #d4edda, #c3e6cb);
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .alert-error-custom {
+            background: linear-gradient(45deg, #f8d7da, #f1aeb5);
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        
+        @media (max-width: 768px) {
+            .upload-card {
+                margin: 10px;
+                padding: 20px;
+            }
+            
+            .title {
+                font-size: 2rem;
+            }
+            
+            .file-upload-label {
+                padding: 30px 15px;
+            }
+        }
+    </style>
 </head>
 <body>
-<p><h2 align="center" style="font-weight: bold;">Upload and Predict Character</h2></p>
-<div class="container">
-<div class="row">
-    <h3>Select a file to upload</h3>
-    <p>
-        {% with messages = get_flashed_messages() %}
-          {% if messages %}
-            <ul>
-            {% for message in messages %}
-              <li>{{ message }}</li>
-            {% endfor %}
-            </ul>
-          {% endif %}
-        {% endwith %}
-    </p>
-    {% if filename %}
-        <div>
-            <img src="{{ url_for('display_image', filename=filename) }}" height="200px" width=auto>
+    <div class="main-container">
+        <div class="container">
+            <div class="upload-card">
+                <div class="text-center">
+                    <h1 class="title">
+                        <i class="fas fa-robot" style="color: #667eea;"></i>
+                        AI Character Predictor
+                    </h1>
+                    <p class="subtitle">Upload an image and let our AI identify the character for you</p>
+                </div>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages() %}
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert-custom alert-success-custom">
+                                <i class="fas fa-check-circle"></i> {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Image Preview -->
+                {% if filename %}
+                    <div class="image-preview">
+                        <img src="{{ url_for('display_image', filename=filename) }}" 
+                             class="preview-image" 
+                             alt="Uploaded image">
+                    </div>
+                {% endif %}
+
+                <!-- Upload Form -->
+                <form method="post" action="/" enctype="multipart/form-data" id="uploadForm">
+                    <div class="upload-section">
+                        <div class="file-upload-wrapper">
+                            <input type="file" 
+                                   name="file" 
+                                   id="fileInput" 
+                                   class="file-upload-input" 
+                                   accept="image/*" 
+                                   required>
+                            <label for="fileInput" class="file-upload-label" id="fileLabel">
+                                <div class="upload-icon">
+                                    <i class="fas fa-cloud-upload-alt"></i>
+                                </div>
+                                <p class="upload-text">
+                                    <strong>Click to upload</strong> or drag and drop<br>
+                                    <small>PNG, JPG, JPEG files only</small>
+                                </p>
+                            </label>
+                            <div class="file-info" id="fileInfo">
+                                <i class="fas fa-file-image"></i>
+                                <span id="fileName"></span>
+                                <span id="fileSize" class="text-muted"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-predict" id="predictBtn">
+                            <i class="fas fa-magic"></i> Predict Character
+                        </button>
+                    </div>
+
+                    <div class="loading-spinner" id="loadingSpinner">
+                        <div class="spinner"></div>
+                        <p style="margin-top: 15px; color: #666;">Analyzing image...</p>
+                    </div>
+                </form>
+
+                <!-- Prediction Result -->
+                {% if prediction %}
+                    <div class="prediction-section">
+                        <div class="prediction-label">
+                            <i class="fas fa-search"></i> Prediction Result:
+                        </div>
+                        <h2 class="prediction-result">{{ prediction }}</h2>
+                    </div>
+                {% endif %}
+            </div>
         </div>
-    {% endif %}
-    <form method="post" action="/" enctype="multipart/form-data">
-        <dl>
-            <p>
-                <input type="file" name="file" class="form-control" autocomplete="off" required>
-            </p>
-        </dl>
-        <p>
-            <input type="submit" value="Predict" class="btn btn-info">
-        </p>
-    </form>
-    <h3>Prediction:</h3>
-    <h2 align="center"> {{ prediction }} </h2>
-</div>
-</div>
+    </div>
 
+    <script type="text/javascript" src="{{ url_for('static', filename='js/jq.js') }}"></script>
+    <script type="text/javascript" src="{{ url_for('static', filename='js/bootstrap.min.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const fileInput = document.getElementById('fileInput');
+            const fileLabel = document.getElementById('fileLabel');
+            const fileInfo = document.getElementById('fileInfo');
+            const fileName = document.getElementById('fileName');
+            const fileSize = document.getElementById('fileSize');
+            const uploadForm = document.getElementById('uploadForm');
+            const predictBtn = document.getElementById('predictBtn');
+            const loadingSpinner = document.getElementById('loadingSpinner');
 
-<script type="text/javascript" src="{{ url_for('static', filename='js/jq.js') }}"></script>
-<script type="text/javascript" src="{{ url_for('static', filename='js/bootstrap.min.js') }}"></script>
+            // File input change handler
+            fileInput.addEventListener('change', function(e) {
+                handleFile(e.target.files[0]);
+            });
+
+            // Drag and drop handlers
+            fileLabel.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                fileLabel.classList.add('dragover');
+            });
+
+            fileLabel.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                fileLabel.classList.remove('dragover');
+            });
+
+            fileLabel.addEventListener('drop', function(e) {
+                e.preventDefault();
+                fileLabel.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    fileInput.files = files;
+                    handleFile(files[0]);
+                }
+            });
+
+            // Handle file selection
+            function handleFile(file) {
+                if (file) {
+                    fileName.textContent = file.name;
+                    fileSize.textContent = ` (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+                    fileInfo.style.display = 'block';
+                    
+                    // Update label text
+                    const uploadText = fileLabel.querySelector('.upload-text');
+                    uploadText.innerHTML = '<strong>File selected!</strong><br><small>Click to change file</small>';
+                }
+            }
+
+            // Form submission handler
+            uploadForm.addEventListener('submit', function(e) {
+                if (fileInput.files.length > 0) {
+                    predictBtn.disabled = true;
+                    predictBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+                    loadingSpinner.style.display = 'block';
+                }
+            });
+
+            // File type validation
+            fileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+                    if (!allowedTypes.includes(file.type)) {
+                        alert('Please select a valid image file (PNG, JPG, JPEG)');
+                        fileInput.value = '';
+                        fileInfo.style.display = 'none';
+                        return;
+                    }
+                    
+                    // File size validation (10MB limit)
+                    if (file.size > 10 * 1024 * 1024) {
+                        alert('File size should be less than 10MB');
+                        fileInput.value = '';
+                        fileInfo.style.display = 'none';
+                        return;
+                    }
+                }
+            });
+        });
+    </script>
 </body>
 </html>

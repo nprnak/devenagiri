@@ -1,0 +1,11 @@
+flask
+numpy
+opencv-python
+tensorflow
+pillow
+matplotlib
+scikit-learn
+pandas
+pytesseract
+easyocr
+fpdf

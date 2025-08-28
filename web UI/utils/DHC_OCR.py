@@ -33,31 +33,44 @@ class DHC_OCR:
         plt.imshow(img, cmap="gray")
         plt.show()
 
-    def prediction(self, img):
+    def prediction(self, img, top_k=5):
         # load model
         if self.model is None:
             loaded_model = tf.keras.models.load_model('nepali_ocr_model.h5')
-
         else:
-            loaded_model=self.model
+            loaded_model = self.model
 
         img_array = tf.keras.utils.img_to_array(img)
         img_array = tf.expand_dims(img_array, 0) # Create a batch
         predictions = model.predict(img_array)
         score = tf.nn.softmax(predictions[0])
 
-        class_name = int(class_names[np.argmax(score)])
+        # Get top k predictions
+        top_k_indices = np.argsort(score)[-top_k:][::-1]  # Get indices of top k scores in descending order
+        
+        predictions_list = []
+        for i in range(top_k):
+            class_idx = int(class_names[top_k_indices[i]])
+            confidence = float(100 * score[top_k_indices[i]])
+            devanagari_label = labels_csv.loc[class_idx, 'Devanagari label']
+            predictions_list.append({
+                'label': devanagari_label,
+                'confidence': confidence,
+                'class_index': class_idx
+            })
+        
+        # Print top prediction (for backward compatibility)
         print(
-            "This image most likely belongs to {} with a {:.2f} percent confidence."
-            .format(labels_csv.loc[class_name, 'Devanagari label'], 100 * np.max(score))
+            "Top prediction: {} with a {:.2f} percent confidence."
+            .format(predictions_list[0]['label'], predictions_list[0]['confidence'])
         )
-        devanagari_label = labels_csv.loc[class_name, 'Devanagari label']
-        success = 100 * np.max(score)
-
-        # output_txt = "This image most likely belongs to "+devanagari_label + " with a "+ success+ "percent confidence."
-
-        return devanagari_label, success
-        # return output_txt
+        
+        # Print all top 5 predictions
+        print("Top 5 predictions:")
+        for i, pred in enumerate(predictions_list, 1):
+            print(f"  {i}. {pred['label']} - {pred['confidence']:.2f}%")
+        
+        return predictions_list
     
           
     def borders(self, here_img, thresh):
@@ -194,9 +207,6 @@ class DHC_OCR:
         self.boxes=boxes
         return rimg, boxes
 
-    
-    
-    
     def write_character(self, img, pos, txt, fsize=5, fcolor=(0, 100, 100, 0)):
         img = Image.fromarray(img)
         draw = ImageDraw.Draw(img)
@@ -205,11 +215,11 @@ class DHC_OCR:
         
         return np.array(img)
         
-    def classifier(self, segments):
+    def classifier(self, segments, confidence_threshold=70, return_top_k=5):
         pred_lbl = ""
         acc = []
+        segment_predictions_detailed = []
         
-        #print(len(segments))
         for i, segment in enumerate(segments[0]):
             if self.bg_color==0:
                 segment=255-segment
@@ -218,33 +228,53 @@ class DHC_OCR:
             segment = cv2.GaussianBlur(segment, (3, 3), 0)
             segment = cv2.erode(segment, (3, 3), 1)
             #show(segment)
-            lbl, a = self.prediction(segment)
-            self.segment_prediction[self.boxes[i]] = lbl
             
-            if a > 70:         # if accuracy > 70% then only append otherwise not
-                pred_lbl+=lbl
-                acc.append(a)
-        return pred_lbl, np.array(acc).mean()
+            # Get top 5 predictions for this segment
+            predictions = self.prediction(segment, top_k=return_top_k)
+            
+            # Store detailed predictions for this segment
+            segment_predictions_detailed.append({
+                'box': self.boxes[i],
+                'predictions': predictions
+            })
+            
+            # Use top prediction for the main result (backward compatibility)
+            top_prediction = predictions[0]
+            self.segment_prediction[self.boxes[i]] = top_prediction['label']
+            
+            if top_prediction['confidence'] > confidence_threshold:
+                pred_lbl += top_prediction['label']
+                acc.append(top_prediction['confidence'])
+        
+        return pred_lbl, np.array(acc).mean() if acc else 0, segment_predictions_detailed
 
-    def easy_flow(self, img, view="image"):
+    def easy_flow(self, img, view="image", return_detailed=False):
         prepimg, tb, lr = self.preprocess(img)
         segments=self.segmentation(prepimg)
-        #print(segments[1])
         localized = self.localize(img, tb, lr, segments)
-        op = self.classifier(segments)
         
-        print("hello: ",op)
+        if return_detailed:
+            pred_lbl, avg_confidence, detailed_predictions = self.classifier(segments)
+            op = (pred_lbl, avg_confidence, detailed_predictions)
+        else:
+            # Backward compatibility - return only basic results
+            result = self.classifier(segments)
+            if len(result) == 3:
+                pred_lbl, avg_confidence, _ = result
+            else:
+                pred_lbl, avg_confidence = result
+            op = (pred_lbl, avg_confidence)
+        
+        print("Recognition result: ", pred_lbl)
         
         if view=="image":
             d = int(100*500/localized[0].shape[0])
-            limg = self.write_character(localized[0], pos=(lr[1], tb[0]-d), txt=op[0], fsize=d)            
+            limg = self.write_character(localized[0], pos=(lr[1], tb[0]-d), txt=pred_lbl, fsize=d)            
             self.show(img=limg)
         elif view=="frame":
             d = int(30*400/localized[0].shape[0])
-            #print(d)
-            limg = self.write_character(localized[0], pos=(lr[0], tb[0]-d), txt=op[0], fsize=d)
+            limg = self.write_character(localized[0], pos=(lr[0], tb[0]-d), txt=pred_lbl, fsize=d)
             self.show(img=limg)
-            #print(limg.shape)
             cv2.imshow("Detection", limg)
         return op
         
@@ -262,8 +292,6 @@ class DHC_OCR:
             ret, frame = cap.read()
             if ret:
                 self.img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                #frame = cv2.flip(frame, 1)
-                #key event
                 s = cv2.waitKey(2) & 0xFF
 
                 if(chr(s) == 'x'):
@@ -280,7 +308,6 @@ class DHC_OCR:
                 if (chr(s) == 'w'):
                     rc = rc + 0.1 * f
 
-
                 s_x, s_y = np.shape(frame)[0] * tr, np.shape(frame)[1] * lc
                 e_x, e_y = np.shape(frame)[1] * br, np.shape(frame)[0] * rc
                 s_x, s_y = np.int32(s_x), np.int32(s_y)
@@ -290,7 +317,6 @@ class DHC_OCR:
                 ogray = gray[:]
                 gray = gray[s_y:e_y, s_x:e_x]
                 self.img = self.img[s_y:e_y, s_x:e_x]
-                #original = frame[s_y:e_y, s_x:e_x]
 
                 if (s == 32): #space to capture image and do recognition
                     time1 = time.time()
@@ -299,10 +325,8 @@ class DHC_OCR:
                     print("In %f" %(time.time()-time1), 'sec')
                 if (s == 13): #enter to do realtime recognition
                     orig = 0
-                    #cv2.destroyWindow('Project DCR')
                     print("Doing RT...")
                     op = self.easy_flow(self.img, "frame")
-
 
                 else:
                     if(orig != 0):
@@ -320,7 +344,6 @@ class DHC_OCR:
                 print('Trying.....\n')
                 continue
 
-
             if s == 27:
                 break
         cap.release()
@@ -330,12 +353,11 @@ class DHC_OCR:
     def main(self, img=None):
         if img is None:
             # go to Camera mode
-            self.use_camera(True)
+            self.camera(True)
         else:
             try:
                 img = cv2.imread(img, 1)
                 self.img=img
-                #self.show(img)
                 time1 = time.time()
                 
                 self.easy_flow(img)
@@ -347,25 +369,20 @@ class DHC_OCR:
                     self.camera(True)
                 except:
                     print('Something is wrong. Try with more stable, less noise and clear picture.\n')
-                #cap.release()
                 cv2.destroyAllWindows()
-        
-    
 
-    def predict_image(self, img=None):
+    def predict_image(self, img=None, return_detailed=False):
         img = cv2.imread(img, 1)
         self.img=img
-        #self.show(img)
         time1 = time.time()
         
-        op = self.easy_flow(img)
+        op = self.easy_flow(img, return_detailed=return_detailed)
         
         print("In %f" %(time.time()-time1), 'sec')
         return op
     
     def predict_webcam(self):
         try:
-            # go to Camera mode
             time1 = time.time()
             op = self.camera(True)
         except:
@@ -373,3 +390,38 @@ class DHC_OCR:
 
         print("In %f" %(time.time()-time1), 'sec')
         return op
+
+    def get_detailed_predictions(self, img_path):
+        """
+        New method to get detailed predictions for each character segment
+        Returns detailed information including top 5 predictions for each segment
+        """
+        img = cv2.imread(img_path, 1)
+        self.img = img
+        time1 = time.time()
+        
+        # Use detailed mode
+        result = self.easy_flow(img, view="none", return_detailed=True)
+        pred_lbl, avg_confidence, detailed_predictions = result
+        
+        print(f"Recognition completed in {time.time() - time1:.4f} seconds")
+        
+        # Format the output nicely
+        print(f"\nFinal recognized text: {pred_lbl}")
+        print(f"Average confidence: {avg_confidence:.2f}%")
+        print("\nDetailed predictions for each character segment:")
+        print("-" * 60)
+        
+        for i, segment_data in enumerate(detailed_predictions):
+            box = segment_data['box']
+            predictions = segment_data['predictions']
+            
+            print(f"\nSegment {i+1} (Box: {box}):")
+            for j, pred in enumerate(predictions):
+                print(f"  {j+1}. {pred['label']} - {pred['confidence']:.2f}%")
+        
+        return {
+            'recognized_text': pred_lbl,
+            'average_confidence': avg_confidence,
+            'detailed_predictions': detailed_predictions
+        }

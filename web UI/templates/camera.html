@@ -1,157 +1,565 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Camera Capture</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Camera Character Detection</title>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            color: #333;
         }
 
-        h2 {
+        .main-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 30px;
         }
 
-        #camera-container {
+        .title {
+            color: white;
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.2rem;
+            margin-bottom: 0;
+        }
+
+        .camera-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .camera-container {
+            position: relative;
             display: flex;
             justify-content: center;
+            margin-bottom: 30px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        #camera-video, #camera-canvas {
+            width: 400px;
+            height: 400px;
+            object-fit: cover;
+            border-radius: 15px;
+        }
+
+        #camera-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: #f8f9fa;
+            display: none;
+        }
+
+        .camera-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            z-index: 10;
+            display: none;
+        }
+
+        .camera-overlay.show {
+            display: block;
+        }
+
+        .camera-placeholder {
+            width: 400px;
+            height: 400px;
+            background: linear-gradient(45deg, #f8f9fa, #e9ecef);
+            border-radius: 15px;
+            display: flex;
             align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: #666;
+            border: 3px dashed #ddd;
+        }
+
+        .camera-placeholder i {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            color: #ccc;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
             margin-bottom: 20px;
         }
 
-        #camera-video {
-            border: 1px solid #000;
-            max-width: 100%;
-            height: auto;
+        .btn-custom {
+            padding: 12px 25px;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 1rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 130px;
+            justify-content: center;
         }
 
-#camera-canvas {
-    display: block;
-    position: absolute;
-    top: 10%;
-    left: 10%;
-}
+        .btn-primary-custom {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            color: white;
+            box-shadow: 0 5px 15px rgba(0, 123, 255, 0.4);
+        }
 
+        .btn-primary-custom:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 123, 255, 0.6);
+        }
 
-        #buttons {
+        .btn-success-custom {
+            background: linear-gradient(45deg, #28a745, #1e7e34);
+            color: white;
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+
+        .btn-success-custom:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(40, 167, 69, 0.6);
+        }
+
+        .btn-warning-custom {
+            background: linear-gradient(45deg, #ffc107, #e0a800);
+            color: #212529;
+            box-shadow: 0 5px 15px rgba(255, 193, 7, 0.4);
+        }
+
+        .btn-warning-custom:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 193, 7, 0.6);
+        }
+
+        .btn-custom:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .status-waiting {
+            background: linear-gradient(45deg, #e9ecef, #f8f9fa);
+            color: #666;
+            border: 1px solid #dee2e6;
+        }
+
+        .status-ready {
+            background: linear-gradient(45deg, #d4edda, #c3e6cb);
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-captured {
+            background: linear-gradient(45deg, #fff3cd, #ffeaa7);
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .prediction-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            padding: 30px;
             text-align: center;
+        }
+
+        .prediction-title {
+            color: #333;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .prediction-result {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(45deg, #1e3c72, #2a5298);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .loading-animation {
+            display: none;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #1e3c72;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .keyboard-hint {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
             margin-top: 20px;
+            display: inline-block;
         }
 
-        button {
-            margin: 0 10px;
+        .capture-countdown {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 20;
+            display: none;
         }
 
-        #image-form {
-            text-align: center;
-            margin-top: 20px;
-        }
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2rem;
+            }
 
-        #prediction {
-            text-align: center;
-            margin-top: 30px;
+            #camera-video, #camera-canvas, .camera-placeholder {
+                width: 300px;
+                height: 300px;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .btn-custom {
+                width: 80%;
+                max-width: 250px;
+            }
         }
     </style>
 </head>
 <body>
-    <h2>Camera Capture</h2>
-    <div id="camera-container">
-        <video id="camera-video" width="300" height="300"></video>
-        <canvas id="camera-canvas" width="300" height="300"></canvas>
-    </div>
-    <div id="buttons">
-        <button id="open-button" onclick="openCamera()" class="btn btn-info">Open Camera</button>
-        <button id="capture-button" onclick="captureImage()" disabled class="btn btn-default">Capture</button>
-        <button id="predict-button" onclick="submitForm()" disabled class="btn btn-success">Predict</button>
+    <div class="main-container">
+        <div class="header">
+            <h1 class="title">
+                <i class="fas fa-camera"></i>
+                Live Character Detection
+            </h1>
+            <p class="subtitle">Point your camera at a character and get instant AI predictions</p>
+        </div>
+
+        <div class="camera-section">
+            <div id="status-indicator" class="status-indicator status-waiting">
+                <i class="fas fa-info-circle"></i>
+                <span id="status-text">Click "Start Camera" to begin</span>
+            </div>
+
+            <div class="camera-container" id="camera-container">
+                <div class="camera-placeholder" id="camera-placeholder">
+                    <i class="fas fa-video"></i>
+                    <h4>Camera Feed</h4>
+                    <p>Ready to start detection</p>
+                </div>
+                <video id="camera-video" autoplay muted playsinline></video>
+                <canvas id="camera-canvas"></canvas>
+                <div class="capture-countdown" id="capture-countdown"></div>
+            </div>
+
+            <div class="controls">
+                <button id="open-button" class="btn-custom btn-primary-custom" onclick="openCamera()">
+                    <i class="fas fa-video"></i>
+                    Start Camera
+                </button>
+                <button id="capture-button" class="btn-custom btn-warning-custom" onclick="captureImage()" disabled>
+                    <i class="fas fa-camera"></i>
+                    Capture
+                </button>
+                <button id="predict-button" class="btn-custom btn-success-custom" onclick="submitForm()" disabled>
+                    <i class="fas fa-magic"></i>
+                    Predict
+                </button>
+                <button id="retake-button" class="btn-custom btn-primary-custom" onclick="restoreCameraView()" style="display: none;">
+                    <i class="fas fa-redo"></i>
+                    Retake
+                </button>
+            </div>
+
+            <div class="loading-animation" id="loading-animation">
+                <div class="spinner"></div>
+                <p style="color: #666;">Analyzing image...</p>
+            </div>
+
+            <div class="text-center">
+                <div class="keyboard-hint">
+                    <i class="fas fa-keyboard"></i>
+                    Press <strong>SPACE</strong> to capture
+                </div>
+            </div>
+        </div>
+
+        <div class="prediction-section">
+            <div class="prediction-title">
+                <i class="fas fa-search"></i> Prediction Result
+            </div>
+            <div class="prediction-result" id="prediction-result">
+                {% if pred %}
+                    {{ pred }}
+                {% else %}
+                    Waiting for image...
+                {% endif %}
+            </div>
+        </div>
     </div>
 
     <form id="image-form" method="post" enctype="multipart/form-data" style="display: none;">
-        <input id="image-input" type="file" accept="image/*" capture="environment">
         <input id="image-data" type="hidden" name="image_data">
     </form>
 
-    <div id="prediction">
-        <h2>Prediction:</h2>
-        <h3>{{ pred }}</h3>
-    </div>
-
     <script type="text/javascript" src="{{ url_for('static', filename='js/jq.js') }}"></script>
-<script type="text/javascript" src="{{ url_for('static', filename='js/bootstrap.min.js') }}"></script>
+    <script type="text/javascript" src="{{ url_for('static', filename='js/bootstrap.min.js') }}"></script>
     <script>
         let videoElement = document.getElementById('camera-video');
         let canvasElement = document.getElementById('camera-canvas');
         let captureButton = document.getElementById('capture-button');
         let predictButton = document.getElementById('predict-button');
+        let openButton = document.getElementById('open-button');
+        let retakeButton = document.getElementById('retake-button');
+        let statusIndicator = document.getElementById('status-indicator');
+        let statusText = document.getElementById('status-text');
+        let placeholder = document.getElementById('camera-placeholder');
+        let countdownElement = document.getElementById('capture-countdown');
+        let loadingAnimation = document.getElementById('loading-animation');
         let capturedImage = null;
+        let currentStream = null;
+
+        // Update status indicator
+        function updateStatus(status, text, icon = 'fas fa-info-circle') {
+            statusIndicator.className = `status-indicator ${status}`;
+            statusText.innerHTML = `<i class="${icon}"></i> ${text}`;
+        }
 
         // Open camera and start the video stream
         function openCamera() {
-            navigator.mediaDevices.getUserMedia({ video: true })
-                .then(function (stream) {
-                    videoElement.srcObject = stream;
-                    videoElement.play();
-                    captureButton.disabled = false;
-                })
-                .catch(function (error) {
-                    console.error('Error accessing camera:', error);
-                });
+            updateStatus('status-waiting', 'Requesting camera access...', 'fas fa-spinner fa-spin');
+            
+            navigator.mediaDevices.getUserMedia({ 
+                video: { 
+                    facingMode: 'environment',
+                    width: { ideal: 400 },
+                    height: { ideal: 400 }
+                } 
+            })
+            .then(function (stream) {
+                currentStream = stream;
+                videoElement.srcObject = stream;
+                videoElement.style.display = 'block';
+                placeholder.style.display = 'none';
+                canvasElement.style.display = 'none';
+                
+                captureButton.disabled = false;
+                openButton.disabled = true;
+                openButton.innerHTML = '<i class="fas fa-check"></i> Camera Active';
+                retakeButton.style.display = 'none';
+                
+                updateStatus('status-ready', 'Camera ready! Click capture or press SPACE', 'fas fa-check-circle');
+            })
+            .catch(function (error) {
+                console.error('Error accessing camera:', error);
+                updateStatus('status-waiting', 'Camera access denied. Please allow camera permissions.', 'fas fa-exclamation-triangle');
+                
+                // Reset button states
+                openButton.disabled = false;
+                openButton.innerHTML = '<i class="fas fa-video"></i> Start Camera';
+            });
         }
 
-        // Capture image from the video stream and display in canvas
-// Capture image from the video stream and display in canvas
-// Capture image from the video stream and display in canvas
-function captureImage() {
-    const context = canvasElement.getContext('2d');
-    context.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
+        // Capture image with countdown
+        function captureImage() {
+            if (!currentStream) return;
+            
+            let countdown = 3;
+            countdownElement.style.display = 'block';
+            captureButton.disabled = true;
+            
+            const countdownInterval = setInterval(() => {
+                countdownElement.textContent = countdown;
+                countdown--;
+                
+                if (countdown < 0) {
+                    clearInterval(countdownInterval);
+                    countdownElement.style.display = 'none';
+                    performCapture();
+                }
+            }, 1000);
+        }
 
-    // Stop the video stream
-    videoElement.srcObject.getTracks().forEach(function (track) {
-        track.stop();
-    });
+        function performCapture() {
+            const context = canvasElement.getContext('2d');
+            canvasElement.width = videoElement.videoWidth;
+            canvasElement.height = videoElement.videoHeight;
+            
+            context.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
 
-    // Disable the capture button
-    captureButton.disabled = true;
+            // Stop the video stream
+            if (currentStream) {
+                currentStream.getTracks().forEach(function (track) {
+                    track.stop();
+                });
+                currentStream = null;
+            }
 
-    // Save the captured image
-    const image = canvasElement.toDataURL('image/jpeg');
-    document.getElementById('image-data').value = image;
+            // Show canvas, hide video
+            videoElement.style.display = 'none';
+            canvasElement.style.display = 'block';
 
-    // Enable the predict button
-    predictButton.disabled = false;
+            // Update UI states
+            captureButton.disabled = true;
+            captureButton.innerHTML = '<i class="fas fa-check"></i> Captured';
+            predictButton.disabled = false;
+            openButton.innerHTML = '<i class="fas fa-video"></i> Start Camera';
+            openButton.disabled = false;
+            retakeButton.style.display = 'inline-flex';
 
-    // Clear the canvas
-    context.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            // Save the captured image
+            const image = canvasElement.toDataURL('image/jpeg', 0.8);
+            document.getElementById('image-data').value = image;
 
-    // Draw the captured image on the canvas after it loads
-    capturedImage = new Image();
-    capturedImage.onload = function () {
-        context.drawImage(capturedImage, 0, 0, canvasElement.width, canvasElement.height);
-    };
-    capturedImage.src = image;
-}
-
+            updateStatus('status-captured', 'Image captured! Ready to predict', 'fas fa-camera');
+        }
 
         // Submit the form for prediction
         function submitForm() {
+            predictButton.disabled = true;
+            predictButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            loadingAnimation.style.display = 'block';
+            
+            updateStatus('status-waiting', 'Processing prediction...', 'fas fa-spinner fa-spin');
+            
             document.getElementById('image-form').submit();
         }
 
         // Restore the camera view
         function restoreCameraView() {
+            // Stop current stream if active
+            if (currentStream) {
+                currentStream.getTracks().forEach(function (track) {
+                    track.stop();
+                });
+                currentStream = null;
+            }
+
+            // Reset UI elements
             capturedImage = null;
-            captureButton.disabled = false;
+            videoElement.style.display = 'none';
+            canvasElement.style.display = 'none';
+            placeholder.style.display = 'flex';
+            loadingAnimation.style.display = 'none';
+
+            // Reset buttons
+            captureButton.disabled = true;
+            captureButton.innerHTML = '<i class="fas fa-camera"></i> Capture';
             predictButton.disabled = true;
-            canvasElement.getContext('2d').clearRect(0, 0, canvasElement.width, canvasElement.height);
-            openCamera();
+            predictButton.innerHTML = '<i class="fas fa-magic"></i> Predict';
+            openButton.disabled = false;
+            openButton.innerHTML = '<i class="fas fa-video"></i> Start Camera';
+            retakeButton.style.display = 'none';
+
+            // Clear canvas
+            const context = canvasElement.getContext('2d');
+            context.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+            updateStatus('status-waiting', 'Click "Start Camera" to begin', 'fas fa-info-circle');
         }
 
-        // Event listener for the space bar keydown event
+        // Keyboard shortcuts
         window.addEventListener('keydown', function (event) {
-            if (event.keyCode === 32) { // space bar key code
-                captureImage();
+            if (event.code === 'Space') {
+                event.preventDefault();
+                if (!captureButton.disabled) {
+                    captureImage();
+                }
             }
+            
+            if (event.code === 'Enter') {
+                event.preventDefault();
+                if (!predictButton.disabled) {
+                    submitForm();
+                }
+            }
+            
+            if (event.code === 'Escape') {
+                event.preventDefault();
+                restoreCameraView();
+            }
+        });
+
+        // Auto-hide loading on page load if prediction exists
+        document.addEventListener('DOMContentLoaded', function() {
+            {% if pred %}
+                updateStatus('status-ready', 'Prediction complete!', 'fas fa-check-circle');
+            {% endif %}
         });
     </script>
 </body>

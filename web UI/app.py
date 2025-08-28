@@ -53,7 +53,7 @@ def upload_image():
         # devanagari_label, success = docr.predict_webcam()
 
         output_txt = "This image most likely belongs to {} with a {:.2f} percent confidence.".format(devanagari_label, success)
-        print("yashuv app.py -->  {}".format(output_txt))
+        print("pranaya app.py -->  {}".format(output_txt))
         docr.segment_prediction
 
         return render_template('index.html', filename=filename, prediction=output_txt)
@@ -85,7 +85,7 @@ def upload_and_predict_image():
         # devanagari_label, success = docr.predict_webcam()
 
         output_txt = "This image most likely belongs to {} with a {:.2f} percent confidence.".format(devanagari_label, success)
-        print("yashuv app.py -->  {}".format(output_txt))
+        print("pranaya app.py -->  {}".format(output_txt))
         docr.segment_prediction
         return render_template('camera.html', pred=output_txt)
 
